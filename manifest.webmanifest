@@ -1,0 +1,14 @@
+{
+  "name": "Control de Colecta Online",
+  "short_name": "Colecta",
+  "description": "Registro de colectas y lectura de códigos desde el navegador.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#0b5fff",
+  "icons": [
+    {"src":"icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}

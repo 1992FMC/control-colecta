@@ -1,0 +1,6 @@
+Control de Colecta Online v1.0
+Fecha de generación: 13/11/2026
+Modo: sitio web estático HTTPS, sin instalación
+Persistencia: almacenamiento local del navegador + exportación/importación JSON
+Escaneo: cámara trasera automática con html5-qrcode y respaldo BarcodeDetector
+Validación: cualquier código no vacío; bloqueo de duplicados
