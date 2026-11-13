@@ -2,136 +2,139 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0b5fff">
-  <meta name="description" content="Control de colectas y lectura de códigos desde el navegador, sin instalar aplicaciones.">
-  <title>Control de Colecta Online</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#071321">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Control móvil de colectas y lectura de etiquetas logísticas">
+  <title>Control de Colecta</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'"></script>
-  <script defer src="app.js"></script>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css?v=6.0.0">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';document.head.appendChild(s)"></script>
+  <script defer src="core.js?v=6.0.0"></script>
+  <script defer src="scanner.js?v=6.0.0"></script>
+  <script defer src="app.js?v=6.0.0"></script>
 </head>
 <body>
-<header class="topbar">
-  <div><strong>Control de Colecta</strong><span>Online</span></div>
-  <div id="netBadge" class="badge">Comprobando conexión…</div>
-</header>
-<main>
-  <div id="notice" class="notice" hidden></div>
+  <header class="app-header">
+    <div><strong>Control de Colecta</strong> <span class="online-word">ONLINE</span></div>
+    <span class="status-pill" id="netStatus">En línea</span>
+  </header>
 
-  <section id="home" class="screen">
-    <article id="currentCard" class="card" hidden>
-      <div class="section-title"><h2>Colecta en curso</h2><span class="status open">ABIERTA</span></div>
-      <div id="currentInfo"></div>
-      <button id="continueBtn" class="primary wide">Continuar y abrir cámara</button>
-    </article>
-
-    <article id="newCard" class="card">
-      <h2>Nueva colecta</h2>
-      <label for="client">Cliente / cuenta</label>
-      <input id="client" autocomplete="organization">
-      <label for="carrier">Transportista</label>
-      <select id="carrier"></select>
-      <div class="grid2">
-        <div><label for="driver">Chofer <small>(opcional)</small></label><input id="driver" autocomplete="name"></div>
-        <div><label for="plate">Patente <small>(opcional)</small></label><input id="plate" autocapitalize="characters"></div>
+  <main>
+    <section id="home">
+      <div class="card" id="newCard">
+        <h1>Nueva colecta</h1>
+        <label for="newClient">Cliente / cuenta</label>
+        <input id="newClient" autocomplete="organization">
+        <label for="newCarrier">Transportista</label>
+        <select id="newCarrier"></select>
+        <div class="grid2">
+          <div><label for="newDriver">Chofer (opcional)</label><input id="newDriver" autocomplete="name"></div>
+          <div><label for="newPlate">Patente (opcional)</label><input id="newPlate" autocapitalize="characters"></div>
+        </div>
+        <label for="newOperator">Operario</label>
+        <input id="newOperator" autocomplete="name">
+        <button id="openCollect" class="primary wide">Abrir colecta y cámara</button>
       </div>
-      <label for="operator">Operario</label>
-      <input id="operator" autocomplete="name">
-      <button id="openBtn" class="primary wide">Abrir colecta y cámara</button>
-    </article>
 
-    <article class="card">
-      <h2>Historial</h2>
-      <input id="search" type="search" placeholder="Buscar remito, tracking, fecha o transportista">
-      <div id="history" class="list"></div>
-    </article>
-
-    <details class="card">
-      <summary><strong>Ajustes y respaldo</strong></summary>
-      <label for="address">Domicilio de retiro</label>
-      <input id="address">
-      <label for="carriers">Transportistas <small>(uno por línea)</small></label>
-      <textarea id="carriers" rows="4"></textarea>
-      <p class="hint">Se acepta cualquier código no vacío. Solo se bloquean duplicados.</p>
-      <button id="saveSettingsBtn" class="secondary">Guardar ajustes</button>
-      <hr>
-      <div class="grid2">
-        <button id="exportBtn" class="secondary">Exportar respaldo</button>
-        <button id="importBtn" class="secondary">Importar respaldo</button>
+      <div class="card" id="currentCard" hidden>
+        <h1>Colecta en curso</h1>
+        <div id="currentInfo"></div>
+        <button id="continueCollect" class="primary wide">Continuar escaneando</button>
       </div>
-      <input id="importFile" type="file" accept="application/json,.json" hidden>
-      <p class="hint">Los datos quedan guardados en este navegador. Exportá un respaldo para moverlos a otro equipo.</p>
-    </details>
-  </section>
 
-  <section id="active" class="screen" hidden>
-    <article class="card summary-card">
-      <div id="activeHeader"></div>
-      <div id="count" class="count">0</div>
-      <div class="count-label">bultos escaneados</div>
-    </article>
-
-    <article class="camera-card">
-      <div id="secureWarning" class="notice danger" hidden></div>
-      <div id="reader" aria-label="Vista de cámara para escaneo"></div>
-      <div class="scan-line" aria-hidden="true"></div>
-      <div id="cameraPlaceholder" class="camera-placeholder">
-        <div class="camera-icon">▣</div>
-        <strong>Cámara detenida</strong>
-        <span>Iniciá la cámara para leer códigos automáticamente.</span>
+      <div class="card">
+        <h2>Historial</h2>
+        <input id="searchHistory" placeholder="Tracking, remito, fecha o transportista" inputmode="search">
+        <div id="history"></div>
       </div>
-    </article>
 
-    <div id="scanMessage" class="scan-message info" role="status">Listo para escanear</div>
+      <details class="card">
+        <summary><strong>Ajustes</strong></summary>
+        <label for="settingAddress">Domicilio de retiro</label>
+        <input id="settingAddress">
+        <label for="settingCarriers">Transportistas (uno por línea)</label>
+        <textarea id="settingCarriers" rows="4"></textarea>
+        <p class="muted">Se acepta cualquier código no vacío. No se aplican reglas de transportista, prefijo, longitud ni formato.</p>
+        <button id="saveSettings" class="secondary wide">Guardar ajustes</button>
+      </details>
+    </section>
 
-    <article class="card controls">
-      <div class="grid2">
-        <button id="cameraBtn" class="primary">Iniciar cámara</button>
-        <button id="torchBtn" class="secondary" disabled>Linterna</button>
+    <section id="active" hidden>
+      <div class="summary-card">
+        <div id="activeHeader"></div>
+        <div class="counter" id="activeCount">0</div>
+        <div class="muted center">bultos escaneados</div>
       </div>
-      <label for="cameraSelect">Cámara</label>
-      <select id="cameraSelect"><option value="">Trasera automática</option></select>
-      <label for="zoomRange" id="zoomLabel" hidden>Zoom</label>
-      <input id="zoomRange" type="range" hidden>
-      <form id="manualForm" class="manual">
-        <label for="manualCode">Ingreso manual alternativo</label>
-        <div class="manual-row"><input id="manualCode" placeholder="Código" autocomplete="off" autocapitalize="off" enterkeyhint="done"><button class="primary">Agregar</button></div>
-      </form>
-    </article>
 
-    <div class="grid2 action-row">
-      <button id="backBtn" class="secondary">Volver al inicio</button>
-      <button id="closeBtn" class="danger-btn">Cerrar colecta</button>
-    </div>
-    <article class="card"><h2>Últimas lecturas</h2><div id="activeList" class="list"></div></article>
-  </section>
+      <div id="cameraShell" class="camera-shell" hidden>
+        <video id="cameraVideo" playsinline muted autoplay></video>
+        <div class="shade shade-top"></div><div class="shade shade-bottom"></div>
+        <div class="scan-guide" aria-hidden="true"><div class="scan-line"></div></div>
+        <div class="camera-badge" id="cameraBadge">Preparando cámara…</div>
+        <button id="tapFocus" class="tap-focus" type="button" aria-label="Reenfocar">TOCÁ PARA ENFOCAR</button>
+      </div>
 
-  <section id="closing" class="screen" hidden>
-    <article class="card">
-      <h2>Confirmar cierre</h2>
-      <div id="closeSummary"></div>
-      <label for="clarification">Aclaración del chofer <small>(opcional)</small></label>
-      <input id="clarification">
-      <label>Firma del chofer <small>(opcional)</small></label>
-      <canvas id="signature" width="700" height="280"></canvas>
-      <button id="clearSignatureBtn" class="secondary">Borrar firma</button>
-      <div class="grid2 footer-actions"><button id="cancelCloseBtn" class="secondary">Volver</button><button id="confirmCloseBtn" class="primary">Confirmar y cerrar</button></div>
-    </article>
-  </section>
+      <div id="banner" class="banner warning" role="status" aria-live="polite">Abrí la cámara y ubicá el código completo dentro de la franja.</div>
+      <p class="scan-help">Para etiquetas anchas: sostené el celular en horizontal o alejalo hasta ver ambos extremos del código. Evitá reflejos.</p>
 
-  <section id="detail" class="screen" hidden>
-    <article class="card">
-      <div id="detailHeader"></div>
-      <div class="grid2 footer-actions"><button id="pdfBtn" class="primary">Descargar PDF</button><button id="printBtn" class="secondary">Imprimir</button></div>
-    </article>
-    <article class="card"><h2>Paquetes</h2><div id="detailList" class="list"></div></article>
-    <button id="detailBackBtn" class="secondary wide">Volver al inicio</button>
-  </section>
-</main>
-<div id="toast" role="status" aria-live="polite"></div>
-<noscript>Esta aplicación necesita JavaScript habilitado.</noscript>
+      <div class="camera-controls">
+        <label for="cameraSelect">Cámara</label>
+        <select id="cameraSelect" aria-label="Seleccionar cámara trasera"></select>
+        <div id="zoomRow" class="zoom-row" hidden>
+          <label for="zoomRange">Zoom <span id="zoomValue">1.0×</span></label>
+          <input id="zoomRange" type="range" min="1" max="1" step="0.1" value="1">
+        </div>
+        <div class="button-row">
+          <button id="restartCamera" class="secondary">Reiniciar cámara</button>
+          <button id="torchButton" class="secondary" hidden>Encender linterna</button>
+        </div>
+      </div>
+
+      <div class="manual-box">
+        <label for="manualCode">Ingreso manual (alternativa)</label>
+        <div class="manual-row">
+          <input id="manualCode" placeholder="Código" autocomplete="off" autocapitalize="off" enterkeyhint="done">
+          <button id="addManual" class="primary">Agregar</button>
+        </div>
+      </div>
+
+      <div class="button-row actions">
+        <button id="backHome" class="secondary">Volver al inicio</button>
+        <button id="closeCollect" class="primary">Cerrar colecta</button>
+      </div>
+      <div class="card" id="activeList"></div>
+    </section>
+
+    <section id="closing" hidden>
+      <div class="card">
+        <h1>Confirmar cierre</h1>
+        <div id="closeSummary"></div>
+        <label for="driverClarification">Aclaración del chofer (opcional)</label>
+        <input id="driverClarification">
+        <label>Firma del chofer (opcional)</label>
+        <canvas id="signature" width="700" height="300"></canvas>
+        <button id="clearSignature" class="secondary">Borrar firma</button>
+        <div class="button-row actions">
+          <button id="cancelClose" class="secondary">Volver</button>
+          <button id="confirmClose" class="primary">Confirmar y cerrar</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="detail" hidden>
+      <div class="card"><div id="detailHeader"></div><button id="savePdf" class="primary wide">Guardar / compartir PDF</button></div>
+      <div class="card" id="detailList"></div>
+      <button id="detailBack" class="secondary wide">Volver al inicio</button>
+    </section>
+  </main>
+
+  <div id="fallbackReader" class="offscreen" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>Esta aplicación necesita JavaScript.</noscript>
 </body>
 </html>

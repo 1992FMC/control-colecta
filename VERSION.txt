@@ -1,6 +1,14 @@
-Control de Colecta Online v1.0
-Fecha de generación: 13/11/2026
-Modo: sitio web estático HTTPS, sin instalación
-Persistencia: almacenamiento local del navegador + exportación/importación JSON
-Escaneo: cámara trasera automática con html5-qrcode y respaldo BarcodeDetector
-Validación: cualquier código no vacío; bloqueo de duplicados
+Control de Colecta Online v6.0.0
+Fecha: 13/11/2026
+Objetivo: mejorar lectura móvil de códigos 1D anchos y densos.
+
+Cambios principales:
+- Cámara trasera en alta resolución (ideal 2560x1440; adaptación automática según dispositivo).
+- Enfoque, exposición y balance de blancos continuos cuando el celular los admite.
+- Zona de lectura horizontal amplia y modo apaisado compatible.
+- Procesamiento de región central en color y con contraste/grises.
+- BarcodeDetector nativo más motor alternativo html5-qrcode.
+- Selector de lente, zoom, linterna y reenfoque cuando el hardware lo permite.
+- Se acepta cualquier código no vacío, sin regex, prefijo, longitud o validación por transportista.
+- Se conserva el bloqueo de duplicados en la colecta actual y en colectas anteriores.
+- Service worker actualizado para forzar la renovación de GitHub Pages/PWA.
