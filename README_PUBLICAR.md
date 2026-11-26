@@ -1,35 +1,33 @@
-# Control de Colecta Online v6.0.0
+# Control de Colecta Online v8.0.0
 
-Versión estática lista para GitHub Pages. No requiere compilación.
+Versión estática lista para GitHub Pages, sin compilación. Parte de v7 y conserva el fallback ZXing para iPhone/Safari.
 
 ## Actualizar el repositorio existente
 
-1. Descomprimir `Control-de-Colecta-Online-v6.zip`.
+1. Descomprimir `Control-de-Colecta-Online-v8.zip`.
 2. Abrir el repositorio `control-colecta` en GitHub.
 3. Elegir **Add file → Upload files**.
-4. Arrastrar **todo el contenido de esta carpeta** a la raíz del repositorio. Deben reemplazarse `index.html`, `app.js`, `styles.css`, `manifest.webmanifest` y `sw.js`; además deben agregarse `core.js`, `scanner.js`, `VERSION.txt`, este README y la carpeta `icons`.
-5. Escribir el mensaje `Actualiza lector móvil 1D a v6` y presionar **Commit changes**.
+4. Arrastrar todo el contenido de la carpeta descomprimida a la raíz del repositorio y aceptar el reemplazo de los archivos existentes.
+5. Usar el mensaje `Actualiza captura manual controlada a v8` y presionar **Commit changes**.
 6. Esperar a que termine el despliegue en **Settings → Pages**.
-7. Abrir la URL HTTPS del sitio en Chrome móvil y recargar.
+7. Cerrar y volver a abrir la URL HTTPS en los celulares.
 
-Si el celular conserva la versión anterior por caché: cerrar la pestaña, volver a abrir la URL y recargar. Como último recurso, borrar los datos del sitio desde Chrome → Configuración → Configuración de sitios → Datos almacenados.
+Si aparece la versión anterior por caché, cerrar todas las pestañas del sitio y abrir nuevamente la URL. Si está agregada a la pantalla de inicio, cerrar la app por completo y volver a abrirla.
 
-## Prueba recomendada para la etiqueta ancha
+## Cambios operativos
 
-- Usar la cámara trasera principal, no macro ni ultra gran angular.
-- Mantener visible el código completo, incluidos sus dos extremos.
-- Probar primero en vertical a 25–40 cm. Si no entra completo, girar el celular a horizontal.
-- Evitar reflejos directos; usar linterna solo si no genera brillo sobre la etiqueta.
-- Empezar con zoom 1.0×. Aumentarlo únicamente si el código queda demasiado pequeño.
-- La lectura es automática: no hay que tomar una foto.
+- El campo de apertura se llama **Jornada / Ruta**.
+- La cámara abre y muestra la vista previa, pero no captura códigos por sí sola.
+- Para registrar un bulto: alinear el código completo y tocar **Leer código ahora**.
+- Cada toque analiza una imagen puntual. Si no detecta el código, ajustar distancia o enfoque y volver a tocar.
+- Un código detectado pasa por el control de duplicados antes de registrarse.
 
-## Reglas funcionales conservadas
+## Compatibilidad conservada
 
-- Acepta cualquier valor no vacío que entregue el decodificador o se ingrese manualmente.
-- No valida Andreani, transportista, prefijo, longitud, cantidad de dígitos ni expresión regular.
-- Bloquea duplicados en la colecta actual y contra el historial local del navegador.
-- Conserva apertura/cierre, firma, historial local y remito PDF.
+- Android/Chrome: BarcodeDetector nativo cuando está disponible, con ZXing como respaldo.
+- iPhone/iPad/Safari: ZXing automático cuando BarcodeDetector no está disponible.
+- Cámara trasera, selector de cámara, zoom, linterna y reenfoque según el dispositivo.
+- Aceptación de cualquier código no vacío, sin reglas de Andreani, prefijo, longitud o formato.
+- Historial local, firma, cierre y remito PDF.
 
-## Nota técnica
-
-El historial permanece en el almacenamiento local de cada navegador. Esta versión no agrega un backend central ni sincronización entre dispositivos.
+La primera apertura necesita conexión para descargar ZXing. El historial continúa siendo local a cada navegador; v8 no incorpora backend ni sincronización entre dispositivos.

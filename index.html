@@ -11,12 +11,13 @@
   <title>Control de Colecta</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=6.0.0">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=8.0.0">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';document.head.appendChild(s)"></script>
-  <script defer src="core.js?v=6.0.0"></script>
-  <script defer src="scanner.js?v=6.0.0"></script>
-  <script defer src="app.js?v=6.0.0"></script>
+  <script defer src="core.js?v=8.0.0"></script>
+  <script defer src="scanner.js?v=8.0.0"></script>
+  <script defer src="app.js?v=8.0.0"></script>
 </head>
 <body>
   <header class="app-header">
@@ -28,7 +29,7 @@
     <section id="home">
       <div class="card" id="newCard">
         <h1>Nueva colecta</h1>
-        <label for="newClient">Cliente / cuenta</label>
+        <label for="newClient">Jornada / Ruta</label>
         <input id="newClient" autocomplete="organization">
         <label for="newCarrier">Transportista</label>
         <select id="newCarrier"></select>
@@ -49,7 +50,7 @@
 
       <div class="card">
         <h2>Historial</h2>
-        <input id="searchHistory" placeholder="Tracking, remito, fecha o transportista" inputmode="search">
+        <input id="searchHistory" placeholder="Jornada / ruta, tracking, remito, fecha o transportista" inputmode="search">
         <div id="history"></div>
       </div>
 
@@ -79,8 +80,9 @@
         <button id="tapFocus" class="tap-focus" type="button" aria-label="Reenfocar">TOCÁ PARA ENFOCAR</button>
       </div>
 
-      <div id="banner" class="banner warning" role="status" aria-live="polite">Abrí la cámara y ubicá el código completo dentro de la franja.</div>
-      <p class="scan-help">Para etiquetas anchas: sostené el celular en horizontal o alejalo hasta ver ambos extremos del código. Evitá reflejos.</p>
+      <div id="banner" class="banner warning" role="status" aria-live="polite">Alineá el código y tocá Leer código ahora.</div>
+      <button id="captureCode" class="primary wide capture-button" type="button">Leer código ahora</button>
+      <p class="scan-help">La cámara no captura automáticamente. Para etiquetas anchas, mostrá ambos extremos del código y evitá reflejos.</p>
 
       <div class="camera-controls">
         <label for="cameraSelect">Cámara</label>
@@ -133,7 +135,7 @@
     </section>
   </main>
 
-  <div id="fallbackReader" class="offscreen" aria-hidden="true"></div>
+  <div id="zxingReaderHost" class="offscreen" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>Esta aplicación necesita JavaScript.</noscript>
 </body>

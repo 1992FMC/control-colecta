@@ -1,6 +1,6 @@
 "use strict";
-var CACHE = "control-colecta-v6.0.0";
-var SHELL = ["./", "./index.html", "./styles.css?v=6.0.0", "./core.js?v=6.0.0", "./scanner.js?v=6.0.0", "./app.js?v=6.0.0", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+var CACHE = "control-colecta-v8.0.0";
+var SHELL = ["./", "./index.html", "./styles.css?v=8.0.0", "./core.js?v=8.0.0", "./scanner.js?v=8.0.0", "./app.js?v=8.0.0", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

@@ -5,9 +5,63 @@
     "code_128", "code_39", "code_93", "codabar", "ean_13", "ean_8", "itf", "upc_a", "upc_e",
     "qr_code", "data_matrix", "pdf417", "aztec"
   ];
+  var ZXING_URLS = [
+    "https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js",
+    "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"
+  ];
+  var zxingLoaderPromise = null;
 
   function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
   function delay(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+  function isAppleWebKit() {
+    var ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function loadScript(url) {
+    return new Promise(function (resolve, reject) {
+      var existing = document.querySelector('script[data-cc-zxing="' + url + '"]');
+      if (existing) {
+        if ("Html5Qrcode" in global) resolve(true);
+        else {
+          existing.addEventListener("load", function () { resolve(true); }, { once: true });
+          existing.addEventListener("error", reject, { once: true });
+        }
+        return;
+      }
+      var script = document.createElement("script");
+      var timer = setTimeout(function () {
+        script.remove();
+        reject(new Error("zxing-timeout"));
+      }, 9000);
+      script.src = url;
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.referrerPolicy = "no-referrer";
+      script.setAttribute("data-cc-zxing", url);
+      script.onload = function () { clearTimeout(timer); resolve(true); };
+      script.onerror = function () { clearTimeout(timer); script.remove(); reject(new Error("zxing-load")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function ensureZxing() {
+    if ("Html5Qrcode" in global) return Promise.resolve(true);
+    if (zxingLoaderPromise) return zxingLoaderPromise;
+    zxingLoaderPromise = ZXING_URLS.reduce(function (attempt, url) {
+      return attempt.catch(function () {
+        return loadScript(url).then(function () {
+          if (!("Html5Qrcode" in global)) throw new Error("zxing-unavailable");
+          return true;
+        });
+      });
+    }, Promise.reject(new Error("zxing-start"))).catch(function (error) {
+      zxingLoaderPromise = null;
+      throw error;
+    });
+    return zxingLoaderPromise;
+  }
 
   function Scanner(options) {
     this.video = options.video;
@@ -24,27 +78,47 @@
     this.track = null;
     this.running = false;
     this.detector = null;
-    this.reader = null;
-    this.readerBusy = false;
+    this.zxingReader = null;
+    this.zxingBusy = false;
     this.nativeBusy = false;
     this.lastNativeAt = 0;
-    this.lastFallbackAt = 0;
+    this.lastZxingAt = 0;
     this.lastAccepted = "";
     this.lastAcceptedAt = 0;
     this.frameNumber = 0;
+    this.zxingFrameIndex = 0;
     this.deviceId = localStorage.getItem("cc_camera_id") || "";
     this.wakeLock = null;
     this.canTorch = false;
     this.torchOn = false;
     this.canFocus = false;
+    this.appleWebKit = isAppleWebKit();
+    this.zxingReady = "Html5Qrcode" in global;
+    this.zxingFailed = false;
     this.rawCanvas = document.createElement("canvas");
     this.enhancedCanvas = document.createElement("canvas");
     this.fullCanvas = document.createElement("canvas");
-    this.boundLoop = this.loop.bind(this);
+    this.video.setAttribute("playsinline", "");
+    this.video.setAttribute("webkit-playsinline", "");
+    this.video.muted = true;
+    this.preloadZxing();
   }
 
   Scanner.prototype.status = function (text, kind) {
     if (this.onStatus) this.onStatus(text, kind || "warning");
+  };
+
+  Scanner.prototype.preloadZxing = function () {
+    var self = this;
+    return ensureZxing().then(function () {
+      self.zxingReady = true;
+      self.zxingFailed = false;
+      return true;
+    }).catch(function () {
+      self.zxingReady = false;
+      self.zxingFailed = true;
+      return false;
+    });
   };
 
   Scanner.prototype.createDetector = async function () {
@@ -58,19 +132,37 @@
     }
   };
 
-  Scanner.prototype.cameraConstraints = function (deviceId) {
-    var video = {
-      facingMode: { ideal: "environment" },
-      width: { ideal: 2560, min: 1280 },
-      height: { ideal: 1440, min: 720 },
-      frameRate: { ideal: 30, max: 60 },
-      aspectRatio: { ideal: 1.7777778 }
-    };
+  Scanner.prototype.cameraConstraints = function (deviceId, simple) {
+    var video;
+    if (simple) {
+      video = { facingMode: { ideal: "environment" } };
+    } else {
+      video = {
+        facingMode: { ideal: "environment" },
+        width: { ideal: this.appleWebKit ? 1920 : 2560 },
+        height: { ideal: this.appleWebKit ? 1080 : 1440 },
+        frameRate: { ideal: 30 },
+        aspectRatio: { ideal: 1.7777778 }
+      };
+    }
     if (deviceId) {
       delete video.facingMode;
       video.deviceId = { exact: deviceId };
     }
     return { audio: false, video: video };
+  };
+
+  Scanner.prototype.openCamera = async function (selected) {
+    var attempts = [];
+    if (selected) attempts.push(this.cameraConstraints(selected, false));
+    attempts.push(this.cameraConstraints("", false));
+    attempts.push(this.cameraConstraints("", true));
+    var lastError = null;
+    for (var i = 0; i < attempts.length; i += 1) {
+      try { return await navigator.mediaDevices.getUserMedia(attempts[i]); }
+      catch (error) { lastError = error; }
+    }
+    throw lastError || new Error("camera-unavailable");
   };
 
   Scanner.prototype.start = async function (requestedDeviceId) {
@@ -83,15 +175,13 @@
     }
     try {
       var selected = requestedDeviceId !== undefined ? requestedDeviceId : this.deviceId;
-      try {
-        this.stream = await navigator.mediaDevices.getUserMedia(this.cameraConstraints(selected));
-      } catch (firstError) {
-        if (!selected) throw firstError;
+      this.stream = await this.openCamera(selected);
+      this.track = this.stream.getVideoTracks()[0];
+      var activeId = this.track && this.track.getSettings ? this.track.getSettings().deviceId : "";
+      if (selected && activeId && selected !== activeId) {
         this.deviceId = "";
         localStorage.removeItem("cc_camera_id");
-        this.stream = await navigator.mediaDevices.getUserMedia(this.cameraConstraints(""));
       }
-      this.track = this.stream.getVideoTracks()[0];
       this.video.srcObject = this.stream;
       await this.video.play();
       await this.configureTrack();
@@ -99,24 +189,39 @@
       this.detector = await this.createDetector();
       this.running = true;
       this.frameNumber = 0;
+      this.lastNativeAt = 0;
+      this.lastZxingAt = 0;
       this.lastAccepted = "";
       this.lastAcceptedAt = 0;
       await this.acquireWakeLock();
       var settings = this.track.getSettings ? this.track.getSettings() : {};
       var size = settings.width && settings.height ? settings.width + "×" + settings.height : "alta resolución";
-      this.badge.textContent = "1D alta densidad · " + size;
-      this.status("Cámara lista. Alineá el código completo dentro de la franja.", "warning");
-      requestAnimationFrame(this.boundLoop);
+      this.updateEngineBadge(size);
+      if (!this.detector && !this.zxingReady) {
+        this.status("Cámara lista. Cargando ZXing para Safari/iPhone…", "warning");
+        var loaded = await this.preloadZxing();
+        if (!this.running) return;
+        this.updateEngineBadge(size);
+        if (!loaded) this.status("No se pudo cargar ZXing. Revisá la conexión o ingresá el código manualmente.", "error");
+        else this.status("ZXing activo. Alineá el código y tocá Leer código ahora.", "warning");
+      } else {
+        this.status(this.detector ? "Cámara lista. Alineá el código y tocá Leer código ahora." : "ZXing activo para Safari/iPhone. Alineá el código y tocá Leer código ahora.", "warning");
+      }
     } catch (error) {
       await this.stop();
       this.shell.hidden = false;
       var name = error && error.name;
-      if (name === "NotAllowedError" || name === "SecurityError") this.status("Chrome bloqueó la cámara. Abrí Configuración del sitio → Cámara → Permitir y reiniciá.", "error");
+      if (name === "NotAllowedError" || name === "SecurityError") this.status("Safari/Chrome bloqueó la cámara. En ajustes del sitio, elegí Cámara → Permitir y recargá.", "error");
       else if (name === "NotReadableError" || name === "AbortError") this.status("La cámara está ocupada por otra app. Cerrala y tocá Reiniciar cámara.", "error");
       else if (name === "OverconstrainedError") this.status("La cámara no aceptó la configuración. Tocá Reiniciar cámara para usar un modo compatible.", "error");
       else if (!error || error.message !== "insecure-context") this.status("No se pudo iniciar la cámara trasera. Revisá el permiso y tocá Reiniciar cámara.", "error");
       throw error;
     }
+  };
+
+  Scanner.prototype.updateEngineBadge = function (size) {
+    var engine = this.detector ? "nativo + ZXing" : (this.zxingReady ? "ZXing Safari/iPhone" : "cargando ZXing");
+    this.badge.textContent = "En espera · " + size + " · " + engine;
   };
 
   Scanner.prototype.configureTrack = async function () {
@@ -209,11 +314,12 @@
     var videoHeight = this.video.videoHeight;
     if (!videoWidth || !videoHeight) return [];
     var cropWidth = Math.floor(videoWidth * 0.96);
-    var cropHeight = Math.floor(videoHeight * 0.42);
+    var cropHeight = Math.floor(videoHeight * (this.appleWebKit ? 0.48 : 0.42));
     var sx = Math.floor((videoWidth - cropWidth) / 2);
     var sy = Math.floor((videoHeight - cropHeight) / 2);
-    var targetWidth = clamp(cropWidth < 1700 ? 1900 : cropWidth, 1280, 2560);
-    var targetHeight = Math.max(360, Math.round(cropHeight * targetWidth / cropWidth));
+    var maximum = this.appleWebKit ? 1700 : 2560;
+    var targetWidth = clamp(cropWidth < 1500 ? 1600 : cropWidth, 1100, maximum);
+    var targetHeight = Math.max(340, Math.round(cropHeight * targetWidth / cropWidth));
 
     this.rawCanvas.width = targetWidth;
     this.rawCanvas.height = targetHeight;
@@ -228,18 +334,18 @@
     var enhanced = this.enhancedCanvas.getContext("2d", { willReadFrequently: true });
     enhanced.imageSmoothingEnabled = true;
     enhanced.imageSmoothingQuality = "high";
-    enhanced.filter = "grayscale(1) contrast(1.75) brightness(1.08)";
+    enhanced.filter = "grayscale(1) contrast(1.72) brightness(1.06)";
     enhanced.drawImage(this.video, sx, sy, cropWidth, cropHeight, 0, 0, targetWidth, targetHeight);
     enhanced.filter = "none";
 
     var frames = [this.rawCanvas, this.enhancedCanvas];
-    if (this.frameNumber % 5 === 0) {
-      var fullWidth = clamp(videoWidth, 1280, 2200);
+    if (this.frameNumber % 7 === 0) {
+      var fullWidth = clamp(videoWidth, 1100, this.appleWebKit ? 1500 : 2200);
       var fullHeight = Math.round(videoHeight * fullWidth / videoWidth);
       this.fullCanvas.width = fullWidth;
       this.fullCanvas.height = fullHeight;
       var full = this.fullCanvas.getContext("2d", { willReadFrequently: true });
-      full.filter = "grayscale(.75) contrast(1.3)";
+      full.filter = "grayscale(.72) contrast(1.28)";
       full.drawImage(this.video, 0, 0, videoWidth, videoHeight, 0, 0, fullWidth, fullHeight);
       full.filter = "none";
       frames.push(this.fullCanvas);
@@ -265,55 +371,83 @@
     try {
       for (var i = 0; i < frames.length; i += 1) {
         var results = await this.detector.detect(frames[i]);
-        if (results && results.length && this.accept(results[0].rawValue, "cámara")) return true;
+        if (results && results.length && this.accept(results[0].rawValue, "cámara nativa")) return true;
       }
     } catch (ignored) {}
     finally { this.nativeBusy = false; }
     return false;
   };
 
-  Scanner.prototype.createFallbackReader = function () {
-    if (this.reader || !("Html5Qrcode" in global)) return this.reader;
-    try { this.reader = new Html5Qrcode("fallbackReader"); } catch (error) { this.reader = null; }
-    return this.reader;
+  Scanner.prototype.zxingFormats = function () {
+    var formats = global.Html5QrcodeSupportedFormats;
+    if (!formats) return [];
+    return [
+      formats.CODE_128, formats.CODE_39, formats.CODE_93, formats.CODABAR,
+      formats.EAN_13, formats.EAN_8, formats.ITF, formats.UPC_A, formats.UPC_E,
+      formats.QR_CODE, formats.DATA_MATRIX, formats.PDF_417, formats.AZTEC
+    ].filter(function (format) { return format !== undefined && format !== null; });
   };
 
-  Scanner.prototype.detectFallback = async function (canvas) {
-    if (this.readerBusy || !("Html5Qrcode" in global)) return false;
-    var reader = this.createFallbackReader();
-    if (!reader || !canvas.toBlob) return false;
-    this.readerBusy = true;
-    var self = this;
+  Scanner.prototype.createZxingReader = function () {
+    if (this.zxingReader || !("Html5Qrcode" in global)) return this.zxingReader;
     try {
-      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", 0.94); });
-      if (!blob) return false;
-      var file = new File([blob], "frame.jpg", { type: "image/jpeg", lastModified: Date.now() });
-      var result = typeof reader.scanFileV2 === "function" ? await reader.scanFileV2(file, false) : await reader.scanFile(file, false);
-      var value = result && (result.decodedText || result);
-      return this.accept(value, "motor 1D");
-    } catch (ignored) { return false; }
-    finally {
-      try { if (reader && typeof reader.clear === "function") await reader.clear(); } catch (ignoredClear) {}
-      self.reader = null;
-      self.readerBusy = false;
-    }
+      var formats = this.zxingFormats();
+      var config = { useBarCodeDetectorIfSupported: false };
+      if (formats.length) config.formatsToSupport = formats;
+      this.zxingReader = new Html5Qrcode("zxingReaderHost", config, false);
+    } catch (error) { this.zxingReader = null; }
+    return this.zxingReader;
   };
 
-  Scanner.prototype.loop = async function (time) {
-    if (!this.running) return;
-    if (this.video.readyState >= 2 && !this.video.paused) {
-      this.frameNumber += 1;
-      var frames = this.prepareFrames();
-      if (frames.length && time - this.lastNativeAt >= 130) {
-        this.lastNativeAt = time;
-        var found = await this.detectNative(frames);
-        if (!found && time - this.lastFallbackAt >= 720) {
-          this.lastFallbackAt = time;
-          await this.detectFallback(this.enhancedCanvas);
-        }
+  Scanner.prototype.canvasFile = function (canvas) {
+    return new Promise(function (resolve) {
+      if (!canvas || !canvas.toBlob) { resolve(null); return; }
+      canvas.toBlob(function (blob) {
+        if (!blob) { resolve(null); return; }
+        resolve(new File([blob], "frame.jpg", { type: "image/jpeg", lastModified: Date.now() }));
+      }, "image/jpeg", 0.95);
+    });
+  };
+
+  Scanner.prototype.detectZxing = async function (frames) {
+    if (this.zxingBusy || !this.zxingReady || !("Html5Qrcode" in global) || !frames.length) return false;
+    var reader = this.createZxingReader();
+    if (!reader) return false;
+    this.zxingBusy = true;
+    try {
+      for (var i = 0; i < frames.length; i += 1) {
+        var file = await this.canvasFile(frames[i]);
+        if (!file || !this.running) continue;
+        try {
+          var result = typeof reader.scanFileV2 === "function" ? await reader.scanFileV2(file, false) : await reader.scanFile(file, false);
+          var value = result && (result.decodedText || result.text || (typeof result.getText === "function" && result.getText()) || result);
+          if (this.accept(value, "ZXing")) return true;
+        } catch (ignoredFrame) {}
       }
+      return false;
+    } finally { this.zxingBusy = false; }
+  };
+
+  Scanner.prototype.captureOnce = async function () {
+    if (!this.running || !this.track || this.video.readyState < 2) {
+      this.status("La cámara todavía no está lista. Esperá un instante y volvé a tocar Leer código ahora.", "warning");
+      return false;
     }
-    if (this.running) requestAnimationFrame(this.boundLoop);
+    if (this.nativeBusy || this.zxingBusy) return false;
+    this.status("Leyendo la imagen actual…", "warning");
+    var frames = this.prepareFrames();
+    if (!frames.length) {
+      this.status("No se pudo capturar la imagen. Volvé a tocar Leer código ahora.", "error");
+      return false;
+    }
+    var found = await this.detectNative(frames);
+    if (!found && !this.zxingReady) {
+      this.status("Cargando ZXing para leer el código…", "warning");
+      await this.preloadZxing();
+    }
+    if (!found) found = await this.detectZxing(frames);
+    if (!found) this.status("No se detectó un código. Ajustá distancia/enfoque y tocá Leer código ahora nuevamente.", "error");
+    return found;
   };
 
   Scanner.prototype.acquireWakeLock = async function () {
@@ -324,14 +458,15 @@
   Scanner.prototype.stop = async function () {
     this.running = false;
     this.nativeBusy = false;
-    this.readerBusy = false;
-    if (this.reader) {
-      try { await this.reader.clear(); } catch (ignored) {}
-      this.reader = null;
+    this.zxingBusy = false;
+    if (this.zxingReader) {
+      try { await this.zxingReader.clear(); } catch (ignored) {}
+      this.zxingReader = null;
     }
     if (this.stream) this.stream.getTracks().forEach(function (track) { track.stop(); });
     this.stream = null;
     this.track = null;
+    this.detector = null;
     this.video.pause();
     this.video.srcObject = null;
     if (this.wakeLock) {
@@ -341,6 +476,8 @@
     this.torchOn = false;
   };
 
+  Scanner.ensureZxing = ensureZxing;
+  Scanner.isAppleWebKit = isAppleWebKit;
   global.CC = global.CC || {};
   global.CC.Scanner = Scanner;
 })(window);

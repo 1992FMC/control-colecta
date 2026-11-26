@@ -1,14 +1,16 @@
-Control de Colecta Online v6.0.0
-Fecha: 13/11/2026
-Objetivo: mejorar lectura móvil de códigos 1D anchos y densos.
+Control de Colecta Online v8.0.0
+Fecha: 26/11/2026
+Objetivo: captura deliberada de códigos, evitando lecturas automáticas no deseadas.
 
 Cambios principales:
-- Cámara trasera en alta resolución (ideal 2560x1440; adaptación automática según dispositivo).
-- Enfoque, exposición y balance de blancos continuos cuando el celular los admite.
-- Zona de lectura horizontal amplia y modo apaisado compatible.
-- Procesamiento de región central en color y con contraste/grises.
-- BarcodeDetector nativo más motor alternativo html5-qrcode.
-- Selector de lente, zoom, linterna y reenfoque cuando el hardware lo permite.
-- Se acepta cualquier código no vacío, sin regex, prefijo, longitud o validación por transportista.
-- Se conserva el bloqueo de duplicados en la colecta actual y en colectas anteriores.
-- Service worker actualizado para forzar la renovación de GitHub Pages/PWA.
+- En Nueva colecta, el campo antes llamado "Cliente / cuenta" ahora se presenta como "Jornada / Ruta".
+- La cámara mantiene la vista previa, pero no analiza ni registra códigos automáticamente.
+- El usuario debe alinear la etiqueta y tocar "Leer código ahora" para procesar una imagen puntual.
+- Cada toque realiza un único ciclo de lectura sobre la imagen actual; si no encuentra un código, no continúa buscando en segundo plano.
+- BarcodeDetector nativo se mantiene en navegadores compatibles.
+- ZXing se mantiene como fallback para iPhone/iPad/Safari y como respaldo en Android/Chrome.
+- Se conserva cámara trasera, selector de lente, zoom, linterna, reenfoque y soporte apaisado.
+- Se acepta cualquier código no vacío, sin regex, prefijo, longitud ni validación por transportista.
+- Se conserva el bloqueo de duplicados en la colecta actual y contra el historial.
+- Se conservan historial local, firma, cierre y remito PDF.
+- Service worker actualizado para renovar la versión en GitHub Pages/PWA.

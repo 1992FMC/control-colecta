@@ -82,7 +82,7 @@
 
   async function enterActive() {
     await show("active");
-    setBanner("Iniciando cámara trasera…", "warning", false);
+    setBanner("Iniciando cámara trasera… Luego tocá Leer código ahora.", "warning", false);
     try { await scanner.start(); } catch (ignored) {}
   }
 
@@ -176,7 +176,7 @@
     var client = $("#newClient").value.trim();
     var carrier = $("#newCarrier").value;
     var operator = $("#newOperator").value.trim();
-    if (!client || !carrier || !operator) { toast("Completá cliente, transportista y operario."); return; }
+    if (!client || !carrier || !operator) { toast("Completá jornada/ruta, transportista y operario."); return; }
     var sequence = allCollects.reduce(function (maximum, collect) { return Math.max(maximum, collect.seq || 0); }, 0) + 1;
     var collect = { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), seq: sequence, num: "0001-" + String(sequence).padStart(8, "0"), estado: "Abierta", cliente: client, transp: carrier, chofer: $("#newDriver").value.trim(), patente: $("#newPlate").value.trim(), operario: operator, domicilio: settings.address, ini: Date.now(), fin: 0, bultos: [], firma: "", aclara: "" };
     settings.operator = operator; settings.client = client; storageSet("cc_settings_v6", settings);
@@ -203,6 +203,16 @@
     saveCollect(collect); setBanner("Quitado: " + button.dataset.remove, "warning", false); renderActive();
   };
 
+  $("#captureCode").onclick = async function () {
+    var button = $("#captureCode");
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = "Leyendo…";
+    $("#cameraShell").classList.add("capturing");
+    try { await scanner.captureOnce(); }
+    catch (error) { setBanner("No se pudo leer el código. Alinealo y volvé a tocar el botón.", "error", false); }
+    finally { button.disabled = false; button.textContent = "Leer código ahora"; $("#cameraShell").classList.remove("capturing"); }
+  };
   $("#restartCamera").onclick = async function () { try { await scanner.start($("#cameraSelect").value || undefined); } catch (ignored) {} };
   $("#cameraSelect").onchange = async function (event) { try { await scanner.start(event.target.value); } catch (ignored) {} };
   $("#zoomRange").oninput = function (event) { scanner.applyZoom(event.target.value); };
@@ -240,7 +250,7 @@
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible" && !$("#active").hidden && !scanner.running) scanner.start().catch(function () {});
   });
-  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js?v=6.0.0").catch(function () {}); });
+  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js?v=8.0.0").catch(function () {}); });
 
   storageSet("cc_settings_v6", settings);
   renderHome();

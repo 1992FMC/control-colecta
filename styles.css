@@ -26,7 +26,8 @@ main{max-width:720px;margin:0 auto;padding:12px 13px 30px}
 .camera-shell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 .scan-guide{position:absolute;left:4%;right:4%;top:34%;height:32%;z-index:4;border-left:5px solid #fff;border-right:5px solid #fff;filter:drop-shadow(0 1px 2px #000)}
 .scan-guide:before,.scan-guide:after{content:"";position:absolute;left:-5px;right:-5px;height:5px;background:linear-gradient(90deg,#fff 0 15%,transparent 15% 85%,#fff 85% 100%)}.scan-guide:before{top:0}.scan-guide:after{bottom:0}
-.scan-line{position:absolute;left:2%;right:2%;top:50%;height:3px;background:#ff3b30;box-shadow:0 0 8px #ff3b30;animation:sweep 1.8s ease-in-out infinite alternate}
+.scan-line{position:absolute;left:2%;right:2%;top:50%;height:3px;background:#ff3b30;box-shadow:0 0 8px #ff3b30;opacity:.55}
+.camera-shell.capturing .scan-line{opacity:1;animation:sweep .55s ease-in-out 2 alternate}
 @keyframes sweep{from{transform:translateY(-38px)}to{transform:translateY(38px)}}
 .shade{position:absolute;left:0;right:0;z-index:2;background:#0006;pointer-events:none}.shade-top{top:0;height:34%}.shade-bottom{bottom:0;height:34%}
 .camera-badge{position:absolute;z-index:5;top:12px;left:12px;max-width:calc(100% - 24px);padding:6px 10px;border-radius:999px;background:#07111dd9;color:#fff;font-size:.76rem;border:1px solid #ffffff38;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -42,3 +43,5 @@ main{max-width:720px;margin:0 auto;padding:12px 13px 30px}
 @media (min-width:700px){.camera-shell{aspect-ratio:16/10}.scan-guide{top:30%;height:40%}.shade-top,.shade-bottom{height:30%}}
 @media (max-width:460px){.grid2{display:block}.button-row{gap:7px}.button-row button{padding-left:8px;padding-right:8px;font-size:.88rem}}
 @media (prefers-reduced-motion:reduce){.scan-line{animation:none}}
+
+.capture-button{margin:12px 0 4px;min-height:58px;font-size:1.08rem;position:sticky;bottom:8px;z-index:8;box-shadow:0 8px 24px #0007}.capture-button:disabled{opacity:.72;cursor:wait}
