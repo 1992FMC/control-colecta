@@ -1,15 +1,1 @@
-{
-  "name": "Control de Colecta",
-  "short_name": "Colecta",
-  "description": "Control móvil de colectas y lectura de etiquetas logísticas",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#07111d",
-  "theme_color": "#071321",
-  "orientation": "any",
-  "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
-  ]
-}
+{"name":"Control de Colecta v9","short_name":"Colecta v9","description":"Captura móvil local-first con sincronización a Microsoft Lists.","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#eef3f6","theme_color":"#071a2b","lang":"es-AR","orientation":"any"}

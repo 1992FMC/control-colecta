@@ -2,141 +2,166 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta name="theme-color" content="#071321">
-  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071a2b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Control móvil de colectas y lectura de etiquetas logísticas">
-  <title>Control de Colecta</title>
+  <title>Control de Colecta v9</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-  <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=8.0.0">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script defer src="core.js?v=8.0.0"></script>
-  <script defer src="scanner.js?v=8.0.0"></script>
-  <script defer src="app.js?v=8.0.0"></script>
+  <script defer src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
 </head>
 <body>
-  <header class="app-header">
-    <div><strong>Control de Colecta</strong> <span class="online-word">ONLINE</span></div>
-    <span class="status-pill" id="netStatus">En línea</span>
-  </header>
+<header class="topbar">
+  <a class="brand" href="#home" aria-label="Inicio">
+    <span class="brand-mark">CC</span>
+    <span><b>Control de Colecta</b><small>v9 · local + Microsoft Lists</small></span>
+  </a>
+  <div class="top-actions">
+    <span id="networkBadge" class="pill neutral">Verificando…</span>
+    <button id="syncNow" class="icon-button" type="button" title="Sincronizar" aria-label="Sincronizar">↻</button>
+  </div>
+</header>
+<nav class="main-nav" aria-label="Navegación principal">
+  <a href="#home" data-nav="home">Captura</a>
+  <a href="#dashboard" data-nav="dashboard">Panel central</a>
+  <a href="#settings" data-nav="settings">Configuración</a>
+</nav>
+<main>
+  <section id="view-home" class="view">
+    <div class="hero-grid">
+      <article class="card intro-card">
+        <span class="eyebrow">OPERACIÓN MÓVIL</span>
+        <h1>Colectas trazables, incluso sin señal</h1>
+        <p>Capturá el código que el operador elija, conservá el historial local y sincronizá con Microsoft Lists al recuperar conexión.</p>
+        <div id="syncSummary" class="sync-summary"></div>
+      </article>
+      <article id="currentCard" class="card current-card" hidden>
+        <span class="eyebrow">COLECTA EN CURSO</span>
+        <h2 id="currentTitle"></h2>
+        <p id="currentMeta" class="muted"></p>
+        <button id="continueCollection" class="primary wide" type="button">Continuar colecta</button>
+      </article>
+    </div>
 
-  <main>
-    <section id="home">
-      <div class="card" id="newCard">
-        <h1>Nueva colecta</h1>
-        <label for="newClient">Jornada / Ruta</label>
-        <input id="newClient" autocomplete="organization">
-        <label for="newCarrier">Transportista</label>
-        <select id="newCarrier"></select>
-        <div class="grid2">
-          <div><label for="newDriver">Chofer (opcional)</label><input id="newDriver" autocomplete="name"></div>
-          <div><label for="newPlate">Patente (opcional)</label><input id="newPlate" autocapitalize="characters"></div>
+    <article id="newCollectionCard" class="card form-card">
+      <div class="section-heading"><div><span class="eyebrow">NUEVA COLECTA</span><h2>Abrir jornada</h2></div><span class="step">01</span></div>
+      <form id="newCollectionForm">
+        <div class="field-grid">
+          <label class="span-2">Jornada / Ruta<input id="route" name="route" required autocomplete="off" placeholder="Ej.: Jornada tarde · Ruta Santa Fe"></label>
+          <label>Transportista<select id="carrier" name="carrier" required></select></label>
+          <label>Operario<input id="operator" name="operator" required autocomplete="name" placeholder="Nombre y apellido"></label>
+          <label>Chofer <small>(opcional)</small><input id="driver" name="driver" autocomplete="off"></label>
+          <label>Patente <small>(opcional)</small><input id="plate" name="plate" autocomplete="off" autocapitalize="characters"></label>
         </div>
-        <label for="newOperator">Operario</label>
-        <input id="newOperator" autocomplete="name">
-        <button id="openCollect" class="primary wide">Abrir colecta y cámara</button>
+        <button class="primary wide" type="submit">Abrir colecta</button>
+      </form>
+    </article>
+
+    <article class="card">
+      <div class="section-heading"><div><span class="eyebrow">CONTINGENCIA LOCAL</span><h2>Historial reciente</h2></div><button id="goDashboard" class="text-button" type="button">Ver panel →</button></div>
+      <label class="search"><span>⌕</span><input id="localSearch" placeholder="Tracking, remito, ruta o transportista"></label>
+      <div id="localHistory" class="collection-list"></div>
+    </article>
+  </section>
+
+  <section id="view-capture" class="view" hidden>
+    <div class="capture-layout">
+      <div>
+        <article class="card capture-status-card">
+          <div class="capture-heading">
+            <div><span id="captureNumber" class="eyebrow"></span><h1 id="captureRoute"></h1><p id="captureCarrier" class="muted"></p></div>
+            <div><strong id="packageCount" class="count">0</strong><small>bultos</small></div>
+          </div>
+        </article>
+        <article class="camera-card">
+          <div id="cameraViewport" class="camera-viewport">
+            <video id="cameraVideo" playsinline muted></video>
+            <canvas id="captureCanvas" hidden></canvas>
+            <div class="scan-frame" aria-hidden="true"><i></i><span>Centrá solamente el código que querés registrar</span></div>
+            <div id="cameraEmpty" class="camera-empty"><b>Cámara detenida</b><span>Iniciá la cámara para encuadrar la etiqueta.</span></div>
+          </div>
+          <div class="camera-tools">
+            <label>Cámara<select id="cameraSelect" aria-label="Seleccionar cámara"></select></label>
+            <label id="zoomWrap" hidden>Zoom<input id="zoom" type="range" min="1" max="1" step="0.1"></label>
+            <button id="torch" class="secondary" type="button" hidden>Linterna</button>
+          </div>
+          <button id="startCamera" class="secondary wide" type="button">Iniciar / reiniciar cámara</button>
+          <button id="captureCode" class="capture-button wide" type="button" disabled>Leer código ahora</button>
+          <p class="camera-help">La cámara no registra códigos automáticamente. La lectura ocurre únicamente al tocar el botón.</p>
+        </article>
+        <article class="card manual-card">
+          <label>Ingreso manual <small>(alternativa)</small></label>
+          <div class="manual-row"><input id="manualCode" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="Código"><button id="addManual" class="primary" type="button">Agregar</button></div>
+        </article>
+        <div id="captureMessage" class="message neutral" role="status">Lista para capturar.</div>
+        <div class="capture-actions"><button id="backHome" class="secondary" type="button">Volver al inicio</button><button id="closeCollection" class="danger" type="button">Cerrar colecta</button></div>
       </div>
+      <article class="card package-panel"><div class="section-heading"><h2>Códigos registrados</h2><span id="packageBadge" class="pill neutral">0</span></div><div id="packageList" class="package-list"></div></article>
+    </div>
+  </section>
 
-      <div class="card" id="currentCard" hidden>
-        <h1>Colecta en curso</h1>
-        <div id="currentInfo"></div>
-        <button id="continueCollect" class="primary wide">Continuar escaneando</button>
-      </div>
+  <section id="view-closing" class="view" hidden>
+    <article class="card closing-card">
+      <span class="eyebrow">CONFIRMACIÓN</span><h1>Cerrar colecta</h1>
+      <div id="closingSummary" class="summary-box"></div>
+      <label>Aclaración del chofer <small>(opcional)</small><input id="clarification"></label>
+      <label>Firma del chofer <small>(opcional)</small></label>
+      <canvas id="signature" width="900" height="300"></canvas>
+      <button id="clearSignature" class="text-button" type="button">Borrar firma</button>
+      <div class="button-row"><button id="cancelClosing" class="secondary" type="button">Volver</button><button id="confirmClosing" class="primary" type="button">Confirmar y cerrar</button></div>
+    </article>
+  </section>
 
-      <div class="card">
-        <h2>Historial</h2>
-        <input id="searchHistory" placeholder="Jornada / ruta, tracking, remito, fecha o transportista" inputmode="search">
-        <div id="history"></div>
-      </div>
+  <section id="view-dashboard" class="view" hidden>
+    <div class="dashboard-heading"><div><span class="eyebrow">CONSULTA DESDE PC</span><h1>Panel central de colectas</h1><p class="muted">Combina el historial local con las colectas disponibles en Microsoft Lists.</p></div><div class="button-row"><button id="refreshDashboard" class="secondary" type="button">Actualizar</button><button id="exportCsv" class="primary" type="button">Exportar CSV</button></div></div>
+    <div id="dashboardNotice" class="message neutral"></div>
+    <div class="kpis"><article><small>Colectas</small><strong id="kpiCollections">0</strong></article><article><small>Bultos</small><strong id="kpiPackages">0</strong></article><article><small>Abiertas</small><strong id="kpiOpen">0</strong></article><article><small>Pendientes</small><strong id="kpiPending">0</strong></article></div>
+    <article class="card filters">
+      <label class="span-2">Buscar<input id="dashQuery" placeholder="Tracking, remito, ruta, colaborador…"></label>
+      <label>Desde<input id="dashFrom" type="date"></label><label>Hasta<input id="dashTo" type="date"></label>
+      <label>Estado<select id="dashStatus"><option value="">Todos</option><option>Abierta</option><option>Cerrada</option></select></label>
+      <label>Transportista<select id="dashCarrier"><option value="">Todos</option></select></label>
+      <label>Colaborador<select id="dashOperator"><option value="">Todos</option></select></label>
+      <button id="clearFilters" class="secondary" type="button">Limpiar filtros</button>
+    </article>
+    <article class="card table-card"><div class="table-scroll"><table><thead><tr><th>Remito</th><th>Fecha</th><th>Jornada / Ruta</th><th>Transportista</th><th>Colaborador</th><th>Bultos</th><th>Estado</th><th>Sync</th><th></th></tr></thead><tbody id="dashboardRows"></tbody></table></div><div id="dashboardCards" class="dashboard-cards"></div></article>
+  </section>
 
-      <details class="card">
-        <summary><strong>Ajustes</strong></summary>
-        <label for="settingAddress">Domicilio de retiro</label>
-        <input id="settingAddress">
-        <label for="settingCarriers">Transportistas (uno por línea)</label>
-        <textarea id="settingCarriers" rows="4"></textarea>
-        <p class="muted">Se acepta cualquier código no vacío. No se aplican reglas de transportista, prefijo, longitud ni formato.</p>
-        <button id="saveSettings" class="secondary wide">Guardar ajustes</button>
-      </details>
-    </section>
+  <section id="view-detail" class="view" hidden>
+    <article class="card detail-card"><button id="detailBack" class="text-button" type="button">← Volver</button><div id="detailHeader"></div><div class="button-row"><button id="detailSync" class="secondary" type="button">Sincronizar</button><button id="detailPdf" class="primary" type="button">Generar PDF</button></div></article>
+    <article class="card"><h2>Trackings</h2><div id="detailPackages" class="package-list"></div></article>
+  </section>
 
-    <section id="active" hidden>
-      <div class="summary-card">
-        <div id="activeHeader"></div>
-        <div class="counter" id="activeCount">0</div>
-        <div class="muted center">bultos escaneados</div>
-      </div>
-
-      <div id="cameraShell" class="camera-shell" hidden>
-        <video id="cameraVideo" playsinline muted autoplay></video>
-        <div class="shade shade-top"></div><div class="shade shade-bottom"></div>
-        <div class="scan-guide" aria-hidden="true"><div class="scan-line"></div></div>
-        <div class="camera-badge" id="cameraBadge">Preparando cámara…</div>
-        <button id="tapFocus" class="tap-focus" type="button" aria-label="Reenfocar">TOCÁ PARA ENFOCAR</button>
-      </div>
-
-      <div id="banner" class="banner warning" role="status" aria-live="polite">Alineá el código y tocá Leer código ahora.</div>
-      <button id="captureCode" class="primary wide capture-button" type="button">Leer código ahora</button>
-      <p class="scan-help">La cámara no captura automáticamente. Para etiquetas anchas, mostrá ambos extremos del código y evitá reflejos.</p>
-
-      <div class="camera-controls">
-        <label for="cameraSelect">Cámara</label>
-        <select id="cameraSelect" aria-label="Seleccionar cámara trasera"></select>
-        <div id="zoomRow" class="zoom-row" hidden>
-          <label for="zoomRange">Zoom <span id="zoomValue">1.0×</span></label>
-          <input id="zoomRange" type="range" min="1" max="1" step="0.1" value="1">
-        </div>
-        <div class="button-row">
-          <button id="restartCamera" class="secondary">Reiniciar cámara</button>
-          <button id="torchButton" class="secondary" hidden>Encender linterna</button>
-        </div>
-      </div>
-
-      <div class="manual-box">
-        <label for="manualCode">Ingreso manual (alternativa)</label>
-        <div class="manual-row">
-          <input id="manualCode" placeholder="Código" autocomplete="off" autocapitalize="off" enterkeyhint="done">
-          <button id="addManual" class="primary">Agregar</button>
-        </div>
-      </div>
-
-      <div class="button-row actions">
-        <button id="backHome" class="secondary">Volver al inicio</button>
-        <button id="closeCollect" class="primary">Cerrar colecta</button>
-      </div>
-      <div class="card" id="activeList"></div>
-    </section>
-
-    <section id="closing" hidden>
-      <div class="card">
-        <h1>Confirmar cierre</h1>
-        <div id="closeSummary"></div>
-        <label for="driverClarification">Aclaración del chofer (opcional)</label>
-        <input id="driverClarification">
-        <label>Firma del chofer (opcional)</label>
-        <canvas id="signature" width="700" height="300"></canvas>
-        <button id="clearSignature" class="secondary">Borrar firma</button>
-        <div class="button-row actions">
-          <button id="cancelClose" class="secondary">Volver</button>
-          <button id="confirmClose" class="primary">Confirmar y cerrar</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="detail" hidden>
-      <div class="card"><div id="detailHeader"></div><button id="savePdf" class="primary wide">Guardar / compartir PDF</button></div>
-      <div class="card" id="detailList"></div>
-      <button id="detailBack" class="secondary wide">Volver al inicio</button>
-    </section>
-  </main>
-
-  <div id="zxingReaderHost" class="offscreen" aria-hidden="true"></div>
-  <div id="toast" role="status" aria-live="polite"></div>
-  <noscript>Esta aplicación necesita JavaScript.</noscript>
+  <section id="view-settings" class="view" hidden>
+    <div class="settings-heading"><span class="eyebrow">CONFIGURACIÓN</span><h1>Operación y Microsoft 365</h1><p class="muted">La app sigue funcionando en modo local aunque la conexión central no esté configurada.</p></div>
+    <div class="settings-grid">
+      <article class="card">
+        <h2>Datos operativos</h2>
+        <label>Transportistas <small>(uno por línea)</small><textarea id="settingCarriers" rows="5"></textarea></label>
+        <p class="hint">No se aplican patrones ni validaciones de formato. Se acepta cualquier código no vacío.</p>
+        <label>Domicilio de retiro<input id="settingAddress"></label>
+        <label>Operario predeterminado<input id="settingOperator"></label>
+        <button id="saveOperational" class="primary" type="button">Guardar</button>
+      </article>
+      <article class="card">
+        <div class="section-heading"><div><h2>Microsoft Lists</h2><p id="accountStatus" class="muted">Sin configurar</p></div><span id="connectionDot" class="status-dot"></span></div>
+        <label>Tenant ID<input id="tenantId" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+        <label>Client ID de la aplicación SPA<input id="clientId" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label>
+        <label>Host de SharePoint<input id="siteHostname" autocomplete="off" placeholder="empresa.sharepoint.com"></label>
+        <label>Ruta del sitio<input id="sitePath" autocomplete="off" placeholder="sites/Carrier"></label>
+        <label>Nombre de la lista<input id="listName" autocomplete="off" value="Colectas Andreani"></label>
+        <div class="button-row"><button id="saveCloud" class="secondary" type="button">Guardar datos</button><button id="connectCloud" class="primary" type="button">Conectar y probar</button></div>
+        <button id="disconnectCloud" class="text-button" type="button" hidden>Cerrar sesión corporativa</button>
+        <div id="cloudMessage" class="message neutral">Consultá el instructivo incluido para crear la app registrada, la lista y sus columnas.</div>
+      </article>
+    </div>
+    <article class="card safety-card"><h2>Estado de contingencia</h2><div id="storageStatus"></div></article>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
 </body>
 </html>
