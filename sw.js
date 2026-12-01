@@ -1,15 +1,26 @@
-const CACHE = "control-colecta-v9.0.0";
-const APP = ["./", "./index.html", "./styles.css", "./app.js", "./core.js", "./db.js", "./sharepoint.js", "./pdf.js", "./manifest.webmanifest"];
-self.addEventListener("install", event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP)).then(() => self.skipWaiting())));
-self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
-self.addEventListener("fetch", event => {
+"use strict";
+var CACHE = "control-colecta-v8.0.0";
+var SHELL = ["./", "./index.html", "./styles.css?v=8.0.0", "./core.js?v=8.0.0", "./scanner.js?v=8.0.0", "./app.js?v=8.0.0", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+
+self.addEventListener("install", function (event) {
+  event.waitUntil(caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener("activate", function (event) {
+  event.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (key) { return key !== CACHE; }).map(function (key) { return caches.delete(key); })); }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  if (url.origin === location.origin) {
-    event.respondWith(fetch(event.request).then(response => { const copy=response.clone(); caches.open(CACHE).then(c=>c.put(event.request,copy)); return response; }).catch(() => caches.match(event.request).then(r => r || caches.match("./index.html"))));
+  var url = new URL(event.request.url);
+  if (event.request.mode === "navigate") {
+    event.respondWith(fetch(event.request).then(function (response) { var copy = response.clone(); caches.open(CACHE).then(function (cache) { cache.put("./index.html", copy); }); return response; }).catch(function () { return caches.match("./index.html"); }));
     return;
   }
-  if (["alcdn.msauth.net","cdnjs.cloudflare.com","unpkg.com"].includes(url.hostname)) {
-    event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request).then(response => { const copy=response.clone(); caches.open(CACHE).then(c=>c.put(event.request,copy)); return response; })));
+  if (url.origin === self.location.origin) {
+    event.respondWith(caches.match(event.request).then(function (cached) {
+      var network = fetch(event.request).then(function (response) { if (response && response.ok) caches.open(CACHE).then(function (cache) { cache.put(event.request, response.clone()); }); return response; });
+      return cached || network;
+    }));
+    return;
   }
+  event.respondWith(caches.match(event.request).then(function (cached) { return cached || fetch(event.request).then(function (response) { caches.open(CACHE).then(function (cache) { cache.put(event.request, response.clone()); }); return response; }); }));
 });

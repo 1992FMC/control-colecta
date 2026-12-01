@@ -1,2 +1,16 @@
-Control de Colecta v9.0.0
-Captura manual controlada + historial local IndexedDB + sincronización Microsoft Lists + panel central.
+Control de Colecta Online v8.0.0
+Fecha: 26/11/2026
+Objetivo: captura deliberada de códigos, evitando lecturas automáticas no deseadas.
+
+Cambios principales:
+- En Nueva colecta, el campo antes llamado "Cliente / cuenta" ahora se presenta como "Jornada / Ruta".
+- La cámara mantiene la vista previa, pero no analiza ni registra códigos automáticamente.
+- El usuario debe alinear la etiqueta y tocar "Leer código ahora" para procesar una imagen puntual.
+- Cada toque realiza un único ciclo de lectura sobre la imagen actual; si no encuentra un código, no continúa buscando en segundo plano.
+- BarcodeDetector nativo se mantiene en navegadores compatibles.
+- ZXing se mantiene como fallback para iPhone/iPad/Safari y como respaldo en Android/Chrome.
+- Se conserva cámara trasera, selector de lente, zoom, linterna, reenfoque y soporte apaisado.
+- Se acepta cualquier código no vacío, sin regex, prefijo, longitud ni validación por transportista.
+- Se conserva el bloqueo de duplicados en la colecta actual y contra el historial.
+- Se conservan historial local, firma, cierre y remito PDF.
+- Service worker actualizado para renovar la versión en GitHub Pages/PWA.
